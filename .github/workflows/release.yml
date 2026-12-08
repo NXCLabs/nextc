@@ -1,6 +1,5 @@
 # Builds NextC installers on native runners: Windows (NSIS, x64 + arm64) and macOS (DMG + zip, x64 + arm64).
 # Run it from the Actions tab ("Run workflow") or push a tag like v0.2.0. Artifacts are attached to the run;
-# tagged pushes also create a GitHub Release.
 name: Release installers
 on:
   workflow_dispatch:
