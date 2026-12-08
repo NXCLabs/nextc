@@ -12,7 +12,7 @@ const ACCENTS = ['#4d8dff', '#5fd0c4', '#e5b25d', '#f08fb0', '#b69cff', '#9bd36b
 const SHORTCUT_LABELS: Record<string, string> = { newSession: 'New session', focusComposer: 'Focus the composer', toggleRightPanel: 'Show / hide the right panel', toggleTerminal: 'Show / hide the terminal', quickOpen: 'Quick open file', openSettings: 'Open settings', cycleMode: 'Cycle mode (while typing)', stopRun: 'Stop the running agent', toggleSidebar: 'Show / hide the sidebar' }
 
 function ProviderCard({ id }: { id: ProviderId }) {
-  const { settings, caps, auth, updateSettings, refreshSettings, refreshAuth, loadModels, models } = useStore(); const p = settings!.providers[id]; const c = caps![id]; const connected = !!auth?.[id]?.connected
+  const { settings, caps, auth, updateSettings, refreshAuth, loadModels, models } = useStore(); const p = settings!.providers[id]; const c = caps![id]; const connected = !!auth?.[id]?.connected
   const [url, setUrl] = useState(p.baseUrl); const [key, setKey] = useState(''); const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null); const [busy, setBusy] = useState(false)
   useEffect(() => setUrl(p.baseUrl), [p.baseUrl])
   const patch = (b: Partial<typeof p>) => void updateSettings({ providers: { ...settings!.providers, [id]: { ...p, ...b } } as any })
@@ -20,8 +20,8 @@ function ProviderCard({ id }: { id: ProviderId }) {
   const runTest = async () => { setBusy(true); setTest(null); if (url !== p.baseUrl) await updateSettings({ providers: { ...settings!.providers, [id]: { ...p, baseUrl: url } } as any }); const r = await api.testProvider(id); setTest(r); setBusy(false); if (r.ok) void loadModels(id, true) }
   return (
     <div className={`prov ${connected ? 'on' : ''}`}>
-      <div className="prov-head"><div><div className="prov-name">{c.label}</div><div className="prov-badges">{c.tools && <Badge tone="green">tools</Badge>}{c.streaming && <Badge tone="green">streaming</Badge>}{c.images ? <Badge tone="green">images</Badge> : <Badge>images: model-dependent</Badge>}{!c.needsKey && <Badge>no key required</Badge>}</div></div><Toggle checked={p.enabled} onChange={v => patch({ enabled: v })} /></div>
-      {p.enabled && <>
+      <div className="prov-head"><div><div className="prov-name">{c.label}</div><div className="prov-badges">{c.tools && <Badge tone="green">tools</Badge>}{c.streaming && <Badge tone="green">streaming</Badge>}{c.images ? <Badge tone="green">images</Badge> : <Badge>images: model-dependent</Badge>}{!c.needsKey && <Badge>no key required</Badge>}</div></div><span className={connected ? 'ok-text' : 'muted small'}>{connected ? 'Connected' : c.needsKey ? 'Not connected' : 'Available'}</span></div>
+      {true && <>
         <label className="field-label">Base URL</label>
         <input value={url} placeholder={c.defaultBaseUrl || 'http://localhost:1234/v1'} onChange={e => setUrl(e.target.value)} onBlur={() => url !== p.baseUrl && patch({ baseUrl: url })} />
         <label className="field-label">API key {connected && <span className="ok-text"><Check size={12} /> saved</span>}</label>
