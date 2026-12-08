@@ -21,7 +21,7 @@ function ProviderCard({ id }: { id: ProviderId }) {
   return (
     <div className={`prov ${connected ? 'on' : ''}`}>
       <div className="prov-head"><div><div className="prov-name">{c.label}</div><div className="prov-badges">{c.tools && <Badge tone="green">tools</Badge>}{c.streaming && <Badge tone="green">streaming</Badge>}{c.images ? <Badge tone="green">images</Badge> : <Badge>images: model-dependent</Badge>}{!c.needsKey && <Badge>no key required</Badge>}</div></div><span className={connected ? 'ok-text' : 'muted small'}>{connected ? 'Connected' : c.needsKey ? 'Not connected' : 'Available'}</span></div>
-      {true && <>
+      <>
         <label className="field-label">Base URL</label>
         <input value={url} placeholder={c.defaultBaseUrl || 'http://localhost:1234/v1'} onChange={e => setUrl(e.target.value)} onBlur={() => url !== p.baseUrl && patch({ baseUrl: url })} />
         <label className="field-label">API key {connected && <span className="ok-text"><Check size={12} /> saved</span>}</label>
