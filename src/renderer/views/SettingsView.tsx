@@ -12,20 +12,20 @@ const ACCENTS = ['#4d8dff', '#5fd0c4', '#e5b25d', '#f08fb0', '#b69cff', '#9bd36b
 const SHORTCUT_LABELS: Record<string, string> = { newSession: 'New session', focusComposer: 'Focus the composer', toggleRightPanel: 'Show / hide the right panel', toggleTerminal: 'Show / hide the terminal', quickOpen: 'Quick open file', openSettings: 'Open settings', cycleMode: 'Cycle mode (while typing)', stopRun: 'Stop the running agent', toggleSidebar: 'Show / hide the sidebar' }
 
 function ProviderCard({ id }: { id: ProviderId }) {
-  const { settings, caps, updateSettings, refreshSettings, loadModels, models } = useStore(); const p = settings!.providers[id]; const c = caps![id]
+  const { settings, caps, auth, updateSettings, refreshSettings, refreshAuth, loadModels, models } = useStore(); const p = settings!.providers[id]; const c = caps![id]; const connected = !!auth?.[id]?.connected
   const [url, setUrl] = useState(p.baseUrl); const [key, setKey] = useState(''); const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null); const [busy, setBusy] = useState(false)
   useEffect(() => setUrl(p.baseUrl), [p.baseUrl])
   const patch = (b: Partial<typeof p>) => void updateSettings({ providers: { ...settings!.providers, [id]: { ...p, ...b } } as any })
-  const saveKey = async () => { await api.setApiKey(id, key); setKey(''); await refreshSettings(); setTest(null) }
+  const saveKey = async () => { await api.saveApiKey(id, key); setKey(''); await refreshAuth(); setTest(null) }
   const runTest = async () => { setBusy(true); setTest(null); if (url !== p.baseUrl) await updateSettings({ providers: { ...settings!.providers, [id]: { ...p, baseUrl: url } } as any }); const r = await api.testProvider(id); setTest(r); setBusy(false); if (r.ok) void loadModels(id, true) }
   return (
-    <div className={`prov ${p.enabled ? 'on' : ''}`}>
+    <div className={`prov ${connected ? 'on' : ''}`}>
       <div className="prov-head"><div><div className="prov-name">{c.label}</div><div className="prov-badges">{c.tools && <Badge tone="green">tools</Badge>}{c.streaming && <Badge tone="green">streaming</Badge>}{c.images ? <Badge tone="green">images</Badge> : <Badge>images: model-dependent</Badge>}{!c.needsKey && <Badge>no key required</Badge>}</div></div><Toggle checked={p.enabled} onChange={v => patch({ enabled: v })} /></div>
       {p.enabled && <>
         <label className="field-label">Base URL</label>
         <input value={url} placeholder={c.defaultBaseUrl || 'http://localhost:1234/v1'} onChange={e => setUrl(e.target.value)} onBlur={() => url !== p.baseUrl && patch({ baseUrl: url })} />
-        <label className="field-label">API key {p.hasKey && <span className="ok-text"><Check size={12} /> saved</span>}</label>
-        <div className="row-gap"><input type="password" autoComplete="off" value={key} placeholder={p.hasKey ? '•••••••• (enter a new key to replace)' : c.needsKey ? 'Paste your API key' : 'Optional'} onChange={e => setKey(e.target.value)} onKeyDown={e => e.key === 'Enter' && key.trim() && void saveKey()} /><Btn size="sm" disabled={!key.trim()} onClick={saveKey}>Save key</Btn>{p.hasKey && <Btn size="sm" variant="ghost" onClick={async () => { await api.clearApiKey(id); await refreshSettings() }}>Remove</Btn>}</div>
+        <label className="field-label">API key {connected && <span className="ok-text"><Check size={12} /> saved</span>}</label>
+        <div className="row-gap"><input type="password" autoComplete="off" value={key} placeholder={connected ? '•••••••• (enter a new key to replace)' : c.needsKey ? 'Paste your API key' : 'Optional'} onChange={e => setKey(e.target.value)} onKeyDown={e => e.key === 'Enter' && key.trim() && void saveKey()} /><Btn size="sm" disabled={!key.trim()} onClick={saveKey}>Save key</Btn>{connected && c.needsKey && <Btn size="sm" variant="ghost" onClick={async () => { await api.disconnectProvider(id); await refreshAuth() }}>Remove</Btn>}</div>
         <div className="row-gap"><Btn size="sm" icon={busy ? <Spinner size={12} /> : undefined} onClick={runTest} disabled={busy}>Test connection</Btn>{test && <span className={test.ok ? 'ok-text' : 'err-text'}>{test.message}</span>}{!test && models[id]?.models.length ? <span className="muted small">{models[id]!.models.length} models listed</span> : null}</div>
       </>}
       <ul className="caps">{c.notes.map(n => <li key={n}>{n}</li>)}</ul>
@@ -35,7 +35,7 @@ function ProviderCard({ id }: { id: ProviderId }) {
 
 function ModelsTab() {
   const { settings, caps, updateSettings, model, setModel, models, loadModels } = useStore()
-  const enabled = PROVIDER_IDS.filter(p => settings!.providers[p].enabled)
+  const enabled = PROVIDER_IDS.filter(p => !caps![p].needsKey || !!useStore.getState().auth?.[p]?.connected)
   useEffect(() => { enabled.forEach(p => void loadModels(p)) }, [enabled.join(',')])
   const key = model ? `${model.provider}:${model.model}` : ''; const ms: ModelSettings = (key && settings!.modelSettings[key]) || {}
   const set = (b: Partial<ModelSettings>) => { if (!key) return; const next = { ...ms, ...b }; for (const k of Object.keys(next) as (keyof ModelSettings)[]) if (next[k] === undefined || Number.isNaN(next[k])) delete next[k]; void updateSettings({ modelSettings: { ...settings!.modelSettings, [key]: next } }) }
