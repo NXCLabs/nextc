@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { api } from './api'
-import type { AgentActivity, AgentEvent, AgentMode, AppInfo, ApprovalRequest, ChatMessage, FileChange, Flow, GitStatus, ModelInfo, ModelSelection, ProcessInfo, ProviderCaps, ProviderId, PublicSettings, Session, SessionMeta, Workspace, Attachment } from '@shared/types'
+import type { AgentActivity, AgentEvent, AgentMode, AppInfo, AuthStatus, ApprovalRequest, ChatMessage, FileChange, Flow, GitStatus, ModelInfo, ModelSelection, ProcessInfo, ProviderCaps, ProviderId, PublicSettings, Session, SessionMeta, Workspace, Attachment } from '@shared/types'
 
 export type View = 'welcome' | 'workspace' | 'explorer' | 'changes' | 'flow' | 'agents' | 'map' | 'health' | 'replay' | 'memory' | 'settings'
 export type RightTab = 'changes' | 'structure' | 'tasks' | 'activity' | 'git'
@@ -12,6 +12,7 @@ interface State {
   info: AppInfo | null
   settings: PublicSettings | null
   caps: Record<ProviderId, ProviderCaps> | null
+  auth: Record<ProviderId, AuthStatus> | null
   workspaces: Workspace[]
   wsId: string | null
   view: View
@@ -43,6 +44,7 @@ interface State {
   toast(text: string, kind?: Toast['kind']): void
   setView(v: View): void
   refreshSettings(): Promise<void>
+  refreshAuth(): Promise<void>
   updateSettings(patch: Partial<PublicSettings>): Promise<void>
   selectWorkspace(id: string): Promise<void>
   refreshWorkspaces(): Promise<void>
@@ -73,7 +75,7 @@ let subscribed = false
 const LS = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* ignore */ } } }
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, info: null, settings: null, caps: null, workspaces: [], wsId: null, view: 'welcome', sessions: [], sessionId: null, loaded: {},
+  ready: false, info: null, settings: null, caps: null, auth: null, workspaces: [], wsId: null, view: 'welcome', sessions: [], sessionId: null, loaded: {},
   toolState: {}, toolOutput: {}, running: {}, approvals: [], mode: (LS.get('nextc.mode') as AgentMode) || 'agent', model: null, models: {},
   rightOpen: LS.get('nextc.right') === '1', sidebarOpen: LS.get('nextc.sidebar') !== '0', rightTab: 'changes', terminalOpen: false, flows: [], processes: [], activity: [], git: null, changes: [], filesTick: 0,
   explorerTarget: null, composerInsert: null, toasts: [],
@@ -83,8 +85,8 @@ export const useStore = create<State>((set, get) => ({
 
   async init() {
     if (get().ready) return
-    const [info, settings, caps] = await Promise.all([api.getInfo(), api.getSettings(), api.providerCaps()])
-    set({ info, settings, caps, model: settings.selection })
+    const [info, settings, caps, auth] = await Promise.all([api.getInfo(), api.getSettings(), api.providerMeta(), api.authStatus()])
+    set({ info, settings, caps, auth, model: settings.selection })
     if (!subscribed) {
       subscribed = true
       api.on('agent:event', e => get().handleEvent(e))
@@ -100,6 +102,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async refreshSettings() { set({ settings: await api.getSettings() }) },
+  async refreshAuth() { set({ auth: await api.authStatus() }) },
   async updateSettings(patch) { const s = await api.updateSettings(patch); set({ settings: s }) },
   async refreshWorkspaces() { set({ workspaces: await api.listWorkspaces() }) },
 
@@ -147,7 +150,7 @@ export const useStore = create<State>((set, get) => ({
   setModel(m) { set({ model: m }); void get().updateSettings({ selection: m }) },
   async loadModels(p, force) {
     const cur = get().models[p]; if (cur && !force && Date.now() - cur.at < 60000) return
-    const r = await api.listModels(p); set(s => ({ models: { ...s.models, [p]: { models: r.models, error: r.error, at: Date.now() } } }))
+    const catalog = await api.listCatalog([p]); const status = catalog.providers.find(x => x.provider === p); const providerModels = catalog.models.filter(m => m.provider === p).map(m => ({ id: m.modelId, label: m.name })); set(s => ({ models: { ...s.models, [p]: { models: providerModels, error: status?.needsAuth ? 'Connect this provider in Settings to load its models.' : status?.error, at: Date.now() } } }))
   },
 
   async send(text, extras) {
