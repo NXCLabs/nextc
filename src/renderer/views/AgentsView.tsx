@@ -9,9 +9,9 @@ import { ROLE_LABEL, ROLE_SUMMARY, ROLE_TOOLS } from '../lib/roles'
 import { ago, base } from '../lib/format'
 
 function RoleCard({ role }: { role: AgentRole }) {
-  const { settings, updateSettings, models, loadModels, caps } = useStore()
+  const { settings, updateSettings, models, loadModels, caps, auth } = useStore()
   const cfg = settings!.agents[role]; const [instr, setInstr] = useState(cfg.extraInstructions)
-  const enabledProviders = (Object.keys(settings!.providers) as ProviderId[]).filter(p => settings!.providers[p].enabled && (!caps![p].needsKey || settings!.providers[p].hasKey))
+  const enabledProviders = (Object.keys(settings!.providers) as ProviderId[]).filter(p => !caps![p].needsKey || !!auth?.[p]?.connected)
   useEffect(() => { enabledProviders.forEach(p => void loadModels(p)) }, [enabledProviders.join(',')])
   const patch = (p: Partial<typeof cfg>) => void updateSettings({ agents: { ...settings!.agents, [role]: { ...cfg, ...p } } })
   const val = cfg.model ? `${cfg.model.provider}::${cfg.model.model}` : ''
