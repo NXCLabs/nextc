@@ -15,9 +15,9 @@ export const MODES: { id: AgentMode; label: string; icon: React.ReactNode; hint:
 ]
 
 function ModelPicker() {
-  const { settings, caps, model, models, setModel, loadModels, setView } = useStore()
+  const { settings, caps, auth, model, models, setModel, loadModels, setView } = useStore()
   const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [prov, setProv] = useState<ProviderId>('openai-compatible'); const [custom, setCustom] = useState('')
-  const enabled = useMemo(() => (settings && caps ? (Object.keys(settings.providers) as ProviderId[]).filter(p => settings.providers[p].enabled && (!caps[p].needsKey || settings.providers[p].hasKey)) : []), [settings, caps])
+  const enabled = useMemo(() => (settings && caps ? (Object.keys(settings.providers) as ProviderId[]).filter(p => !caps[p].needsKey || !!auth?.[p]?.connected) : []), [settings, caps, auth])
   useEffect(() => { if (open) enabled.forEach(p => void loadModels(p)) }, [open, enabled.join(',')])
   useEffect(() => { if (open && enabled.length && !enabled.includes(prov)) setProv(enabled[0]) }, [open])
   const ref = useRef<HTMLDivElement>(null)
