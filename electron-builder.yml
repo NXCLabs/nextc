@@ -1,0 +1,52 @@
+appId: com.nextc.app
+productName: NextC
+copyright: Copyright © NextC
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+  - "!**/*.map"
+asar: true
+electronLanguages: [en-US, en-GB]
+npmRebuild: false
+afterPack: scripts/after-pack.cjs
+win:
+  icon: build/icon.ico
+  signAndEditExecutable: false   # the icon and version info are embedded by scripts/after-pack.cjs (no Wine needed)
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: NextC
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  deleteAppDataOnUninstall: false
+  artifactName: NextC-Setup-${version}-${arch}.${ext}
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  identity: null
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+  artifactName: NextC-${version}-${arch}.${ext}
+dmg:
+  title: NextC ${version}
+  icon: build/icon.icns
+  window:
+    width: 540
+    height: 380
+  contents:
+    - { x: 140, y: 190, type: file }
+    - { x: 400, y: 190, type: link, path: /Applications }

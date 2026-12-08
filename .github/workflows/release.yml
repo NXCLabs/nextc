@@ -1,0 +1,52 @@
+# Builds NextC installers on native runners: Windows (NSIS, x64 + arm64) and macOS (DMG + zip, x64 + arm64).
+# Run it from the Actions tab ("Run workflow") or push a tag like v0.2.0. Artifacts are attached to the run;
+# tagged pushes also create a GitHub Release.
+name: Release installers
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder --win nsis --x64 --arm64 --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: nextc-windows, path: release/NextC-Setup-*.exe }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      # Unsigned by default (electron-builder.yml has `identity: null`). To sign and notarize, remove that line and
+      # add repository secrets CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
+      - run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with: { name: nextc-macos, path: |
+            release/NextC-*.dmg
+            release/NextC-*.zip }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist-all, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: dist-all/*, generate_release_notes: true }
