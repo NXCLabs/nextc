@@ -6,6 +6,11 @@ NextC is a desktop agentic coding environment. It works inside your real project
 >
 > **Core status:** The agent engine, tools, security layer and all nine screens are real and tested (see [Verification](#verification)). Things that are *not* built are listed under [Not available / limitations](#not-available--limitations), and the UI labels them rather than pretending.
 
+## License
+
+NextC is licensed under the Apache License 2.0.
+See [LICENSE](LICENSE) for details.
+
 ## Quick start
 
 1. Install NextC (Windows: `NextC-Setup-0.2.0-<arch>.exe`; macOS: open the `.dmg`, drag to Applications — see [docs/INSTALL.md](docs/INSTALL.md) for the SmartScreen/Gatekeeper first-launch steps), or `npm install && npm start` from source (Node 22+).
