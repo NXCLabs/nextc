@@ -18,8 +18,6 @@ BrandingText "${APP_NAME} ${VERSION} (${ARCH})"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
-!define MUI_ICON "${ICON}"
-!define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
 !define MUI_DIRECTORYPAGE_TEXT_TOP "NextC will be installed in the folder below. A folder named NextC is added automatically so uninstalling can never touch your other files."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
