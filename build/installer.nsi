@@ -5,7 +5,6 @@ Unicode true
 
 !define APP_NAME "NextC"
 !define APP_EXE "NextC.exe"
-!define APP_ID "com.nextc.app"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 
 Name "${APP_NAME}"
