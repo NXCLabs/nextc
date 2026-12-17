@@ -10,13 +10,13 @@ Built with Electron, React and TypeScript. Licensed under Apache 2.0.
 
 <!-- Replace these placeholders with real screenshots before release. -->
 
-![NextC workspace](docs/screenshots/workspace.png)
+![NextC workspace](https://raw.githubusercontent.com/NXCLabs/nextc/refs/heads/main/docs/screenshots/Workspace.png)
 *The NextC workspace.*
 
-![NextC agent](docs/screenshots/agent.png)
-*Working with the AI coding agent.*
+![Autopilot](https://raw.githubusercontent.com/NXCLabs/nextc/refs/heads/main/docs/screenshots/Autopilot.png)
+*NextC's autonomous mode preview.*
 
-![NextC settings](docs/screenshots/settings.png)
+![NextC settings](https://raw.githubusercontent.com/NXCLabs/nextc/refs/heads/main/docs/screenshots/Settings.png)
 *Provider and model settings.*
 
 ## Features
