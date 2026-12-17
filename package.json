@@ -48,6 +48,6 @@
     "zustand": "^5.1.0"
   },
   "productName": "NextC",
-  "author": "NextC"
+  "author": "NextC",
   "license": "Apache-2.0"
 }
