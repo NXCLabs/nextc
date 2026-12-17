@@ -10,7 +10,7 @@ export function mistralId(id: string): string {
   return createHash('sha256').update(id).digest('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 9)
 }
 
-export function toOpenAIMessages(system: string, messages: ProviderMessage[], q: Quirks = {}): any[] {
+export function toOpenAIMessages(system: string, messages: ProviderMessage[], q: Quirks = {}, supportsImages = true): any[] {
   const fix = (id: string) => (q.toolIdFormat === 'mistral9' ? mistralId(id) : id)
   const out: any[] = [{ role: 'system', content: system }]
   for (const m of messages) {
@@ -24,9 +24,17 @@ export function toOpenAIMessages(system: string, messages: ProviderMessage[], q:
       for (const r of results) out.push({ role: 'tool', tool_call_id: fix(r.toolUseId), content: r.content || '(no output)' })
       const rest = m.parts.filter(p => p.type === 'text' || p.type === 'image')
       if (!rest.length) continue
-      const hasImg = rest.some(p => p.type === 'image')
-      if (!hasImg) out.push({ role: 'user', content: rest.map(p => (p as any).text).join('\n') })
-      else out.push({ role: 'user', content: rest.map(p => p.type === 'image' ? { type: 'image_url', image_url: { url: `data:${p.mediaType};base64,${p.data}` } } : { type: 'text', text: (p as any).text }) })
+      const hasImg = supportsImages && rest.some(p => p.type === 'image')
+      if (!hasImg) {
+        const content = rest.map(p => p.type === 'image'
+          ? '[Image attachment omitted: this model does not support image input.]'
+          : p.text).join('\n')
+        out.push({ role: 'user', content })
+      } else {
+        out.push({ role: 'user', content: rest.map(p => p.type === 'image'
+          ? { type: 'image_url', image_url: { url: `data:${p.mediaType};base64,${p.data}` } }
+          : { type: 'text', text: p.text }) })
+      }
     }
   }
   return out
@@ -40,7 +48,7 @@ export function openaiCompat(id: ProviderId): Provider {
     id,
     async stream(req, onEvent) {
       const model = q.stripModelPrefix && req.model.startsWith(q.stripModelPrefix) ? req.model.slice(q.stripModelPrefix.length) : req.model
-      const body: any = { model, messages: toOpenAIMessages(req.system, req.messages, q), stream: true }
+      const body: any = { model, messages: toOpenAIMessages(req.system, req.messages, q, def.images), stream: true }
       if (q.streamUsage) body.stream_options = { include_usage: true }
       if (req.tools.length) body.tools = req.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }))
       if (req.temperature !== undefined) body.temperature = req.temperature

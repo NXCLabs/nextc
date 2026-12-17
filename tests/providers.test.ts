@@ -68,6 +68,19 @@ async function main() {
   mock.script.push({ tools: [{ name: 'read_file', args: { path: 'a' } }] }); const g = await run('google', mock.url + '/gemini/v1beta/openai', 'm').p
   assert.deepEqual((g.parts.find(p => p.type === 'tool_use') as any).meta, { extra_content: { google: { thought_signature: 'sig-0' } } }); ok('google: thought signatures are captured from the stream')
   assert.equal(toOpenAIMessages('s', hist('call_0'), {}).filter((x: any) => x.role === 'tool').length, 1); ok('history conversion pairs every tool call with its result')
+  const imageHistory: StreamRequest['messages'] = [{
+    role: 'user',
+    parts: [
+      { type: 'text', text: 'Describe this screenshot' },
+      { type: 'image', mediaType: 'image/png', data: 'c2NyZWVuc2hvdA==', name: 'screen.png' }
+    ]
+  }]
+  const unsupportedImageMessages = toOpenAIMessages('s', imageHistory, {}, false)
+  assert.equal(typeof unsupportedImageMessages[1].content, 'string')
+  assert.match(unsupportedImageMessages[1].content, /does not support image input/)
+  const supportedImageMessages = toOpenAIMessages('s', imageHistory)
+  assert.ok(Array.isArray(supportedImageMessages[1].content))
+  ok('providers without image support receive string-only user content and an explicit attachment notice')
 
   console.log('Failures are classified and reported helpfully')
   const fail = async (id: ProviderId, base: string, model: string) => { const r = run(id, base, model); try { await r.p } catch (e: any) { return { e, text: r.text.join('') } } throw new Error('expected failure') }

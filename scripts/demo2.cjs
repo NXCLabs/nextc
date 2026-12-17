@@ -38,7 +38,7 @@ async function main() {
   await shot('a1-ask')
 
   console.log('Plan mode')
-  await click('New thread', '.side-item'); await sleep(500); await setModeUi('Plan')
+  await click('New session', '.side-item'); await sleep(500); await setModeUi('Plan')
   mock.script.push({ tools: [{ name: 'read_file', args: { path: 'server/tasks.js' } }] }, { tools: [{ name: 'submit_plan', args: { plan: '## Goal\nLet users delete a task.\n\n## Steps\n1. Add `removeTask(id)` to `server/tasks.js`.\n2. Export it.\n\n## Verify\nRun `npm test`.' } }] },
     { tools: [{ name: 'read_file', args: { path: 'server/tasks.js' } }] },
     { tools: [{ name: 'edit_file', args: { path: 'server/tasks.js', old_string: 'module.exports = { listTasks, addTask }', new_string: 'function removeTask(id) {\n  const i = tasks.findIndex(t => t.id === id)\n  if (i >= 0) tasks.splice(i, 1)\n  return i >= 0\n}\nmodule.exports = { listTasks, addTask, removeTask }', reason: 'Implement task deletion' } }] },
@@ -65,7 +65,7 @@ async function main() {
   check('Commit created', execSync('git log -1 --pretty=%s', { cwd: PROJECT }).toString().trim() === 'Add README')
 
   console.log('Stop a running command')
-  await nav('Explorer'); await click('New thread', '.side-item'); await sleep(500); await setModeUi('Agent')
+  await nav('Explorer'); await click('New session', '.side-item'); await sleep(500); await setModeUi('Agent')
   mock.script.push({ tools: [{ name: 'run_command', args: { command: 'node -e "setTimeout(()=>{},60000)"', reason: 'Long running probe' } }] })
   await send('Run something slow.'); await waitFor(`!!document.querySelector('.approval')`); await shot('a5-approval-command')
   await click('Run once', '.approval button'); await sleep(1500)

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, ShieldCheck, FileWarning, HelpCircle, Workflow, Trash2 } from 'lucide-react'
+import { AlertTriangle, ShieldCheck, FileWarning, HelpCircle, Workflow, Trash2, Bot } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../store'
 import { Btn } from './ui'
@@ -15,7 +15,7 @@ function Card({ a }: { a: ApprovalRequest }) {
   const sess = sessions.find(s => s.id === a.sessionId)
   const meta = /[;&|<>`\n\r]|\$\(|\$\{/.test(a.detail)
   const dangerous = a.risk === 'dangerous'
-  const icon = a.kind === 'command' ? (dangerous ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />) : a.kind === 'question' ? <HelpCircle size={15} /> : a.kind === 'flow-checkpoint' ? <Workflow size={15} /> : a.kind === 'delete' ? <Trash2 size={15} /> : <FileWarning size={15} />
+  const icon = a.kind === 'command' ? (dangerous ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />) : a.kind === 'question' ? <HelpCircle size={15} /> : a.kind === 'flow-checkpoint' ? <Workflow size={15} /> : a.kind === 'delete' ? <Trash2 size={15} /> : a.kind === 'mcp' ? <Bot size={15} /> : <FileWarning size={15} />
   return (
     <div className={`approval ${dangerous || a.kind === 'protected-write' ? 'danger' : ''}`} role="alertdialog" aria-label={a.title}>
       <div className="approval-head">
@@ -38,14 +38,18 @@ function Card({ a }: { a: ApprovalRequest }) {
         <div className="approval-answer"><input value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Type an answer" onKeyDown={e => e.key === 'Enter' && answer.trim() && respond(a.id, 'allow-once', answer.trim())} autoFocus /><Btn size="sm" variant="primary" disabled={!answer.trim()} onClick={() => respond(a.id, 'allow-once', answer.trim())}>Answer</Btn></div>
       </>}
       {a.kind === 'flow-checkpoint' && <pre className="approval-text">{a.detail}</pre>}
+      {a.kind === 'mcp' && <>
+        <pre className="approval-text">{a.detail || '(No arguments)'}</pre>
+        <div className="approval-meta">{a.reason || 'Runs a tool from an enabled local MCP server. Review the arguments before continuing.'}</div>
+      </>}
       {denying && <input className="approval-note" autoFocus placeholder="Optional: tell the agent what to do instead" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === 'Enter' && respond(a.id, 'deny', note.trim() || undefined)} />}
       {a.kind !== 'question' && (
         <div className="approval-actions">
-          <Btn variant="primary" size="sm" onClick={() => respond(a.id, 'allow-once')}>{a.kind === 'command' ? 'Run once' : a.kind === 'flow-checkpoint' ? 'Approve' : a.kind === 'delete' ? 'Delete' : 'Apply'}</Btn>
+          <Btn variant="primary" size="sm" onClick={() => respond(a.id, 'allow-once')}>{a.kind === 'command' || a.kind === 'mcp' ? 'Run once' : a.kind === 'flow-checkpoint' ? 'Approve' : a.kind === 'delete' ? 'Delete' : 'Apply'}</Btn>
           {a.kind === 'command' && !dangerous && !meta && <Btn size="sm" onClick={() => respond(a.id, 'allow-session')}>Allow “{commandKeyOf(a.detail)}” this session</Btn>}
           {a.kind === 'command' && a.risk === 'normal' && !meta && <Btn size="sm" variant="quiet" onClick={() => respond(a.id, 'allow-always')}>Always allow in this project</Btn>}
           {a.kind === 'edit' && <Btn size="sm" onClick={() => respond(a.id, 'allow-session')}>Apply & auto-accept edits this session</Btn>}
-          {denying ? <Btn size="sm" variant="danger" onClick={() => respond(a.id, 'deny', note.trim() || undefined)}>Send & deny</Btn> : <Btn size="sm" variant="ghost" onClick={() => setDenying(true)}>{a.kind === 'flow-checkpoint' ? 'Pause flow' : 'Deny'}</Btn>}
+          {denying ? <Btn size="sm" variant="danger" onClick={() => respond(a.id, 'deny', note.trim() || undefined)}>Send & deny</Btn> : <Btn size="sm" variant="ghost" onClick={() => setDenying(true)}>{a.kind === 'flow-checkpoint' ? 'Pause Autopilot' : 'Deny'}</Btn>}
         </div>
       )}
       {a.kind === 'question' && <div className="approval-actions"><Btn size="sm" variant="ghost" onClick={() => respond(a.id, 'deny')}>Skip</Btn></div>}

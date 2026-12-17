@@ -12,7 +12,7 @@ const metaOf = (s: Session): SessionMeta => ({ id: s.id, workspaceId: s.workspac
 
 export function createSession(workspaceId: string, mode: AgentMode, opts: { role?: AgentRole; kind?: Session['kind']; title?: string } = {}): Session {
   const now = Date.now()
-  const s: Session = { id: uid('s_'), workspaceId, title: opts.title || 'New thread', mode, role: opts.role || 'default', kind: opts.kind || 'chat', createdAt: now, updatedAt: now, status: 'idle', messageCount: 0, messages: [], tasks: [] }
+  const s: Session = { id: uid('s_'), workspaceId, title: opts.title || 'New session', mode, role: opts.role || 'default', kind: opts.kind || 'chat', createdAt: now, updatedAt: now, status: 'idle', messageCount: 0, messages: [], tasks: [] }
   cache.set(s.id, s); wsOf.set(s.id, workspaceId); flushSession(s); return s
 }
 export function getSession(workspaceId: string, id: string): Session | null {

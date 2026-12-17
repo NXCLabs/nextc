@@ -81,7 +81,7 @@ function PlanCard({ session }: { session: Session }) {
     <div className={`plan plan-${plan.status}`}>
       <div className="plan-head"><ClipboardList size={15} /><span>Implementation plan</span><span className="plan-status">{plan.status === 'proposed' ? 'Awaiting your decision' : plan.status === 'approved' ? 'Approved' : 'Dismissed'}</span></div>
       <Markdown text={plan.markdown} />
-      {plan.status === 'proposed' && <div className="plan-actions"><Btn variant="primary" icon={<Play size={13} />} disabled={running} onClick={() => void api.resolvePlan(session.id, true)}>Approve & execute</Btn><Btn variant="ghost" onClick={() => void api.resolvePlan(session.id, false)}>Dismiss</Btn><span className="muted small">Executing switches this thread to Agent mode.</span></div>}
+      {plan.status === 'proposed' && <div className="plan-actions"><Btn variant="primary" icon={<Play size={13} />} disabled={running} onClick={() => void api.resolvePlan(session.id, true)}>Approve & execute</Btn><Btn variant="ghost" onClick={() => void api.resolvePlan(session.id, false)}>Dismiss</Btn><span className="muted small">Executing switches this session to Agent mode.</span></div>}
     </div>
   )
 }
@@ -92,7 +92,13 @@ export function TaskList({ tasks }: { tasks: TaskItem[] }) {
     <div className="tasklist">
       <div className="tasklist-head"><span>Progress</span><span>{done}/{tasks.length}</span></div>
       <div className="progress"><div style={{ width: `${(done / Math.max(1, tasks.length)) * 100}%` }} /></div>
-      <ul>{tasks.map(t => <li key={t.id} className={`task task-${t.status}`}>{t.status === 'done' ? <Check size={13} /> : t.status === 'in_progress' ? <CircleDot size={13} /> : t.status === 'blocked' ? <X size={13} /> : <Circle size={13} />}<span>{t.title}</span></li>)}</ul>
+      <ul>{tasks.map(t => <li key={t.id} className={`task task-${t.status}`}>{t.status === 'done'
+        ? <Check className="task-status-icon" size={14} strokeWidth={1.5} />
+        : t.status === 'in_progress'
+          ? <CircleDot className="task-status-icon" size={14} strokeWidth={1.5} />
+          : t.status === 'blocked'
+            ? <AlertCircle className="task-status-icon" size={14} strokeWidth={1.5} />
+            : <Circle className="task-status-icon" size={14} strokeWidth={1.5} />}<span>{t.title}</span></li>)}</ul>
     </div>
   )
 }
@@ -121,11 +127,10 @@ export function MessageList() {
       <div className="messages-inner">
         {visible.length === 0 && (
           <div className="chat-empty">
-            <LogoMark size={46} className="hero-logo" />
-            <h2>Let’s build</h2>
-            <ProjectChip />
-            <p>{mode === 'ask' ? 'Ask mode: NextC reads the code and answers, but changes nothing.' : mode === 'plan' ? 'Plan mode: NextC investigates and proposes a plan you can approve.' : mode === 'flow' ? 'Flow mode: NextC breaks a goal into tasks, runs and verifies them one by one.' : 'Agent mode: NextC works in your project and asks before risky steps.'}</p>
-            <div className="suggestions">{(SUGGESTIONS[mode] || []).map(s => <button key={s} onClick={() => insert(s)}>{s}</button>)}</div>
+            <h2>New session</h2>
+            <p>
+              Ask a question, explore your codebase, or describe a change.
+            </p>
           </div>
         )}
         {visible.map((m, i) => {

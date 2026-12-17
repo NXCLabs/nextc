@@ -82,6 +82,54 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
     quirks: { streamUsage: true }, presets: [{ id: 'qwen2.5-coder:7b', name: 'Qwen2.5 Coder 7B', note: 'Install with: ollama pull qwen2.5-coder:7b' }], authHint: '',
     notes: ['Everything stays on your machine.', 'Agent mode needs a model with tool support; small models are noticeably less reliable as agents.']
   },
+  'nextc-free': {
+  id: 'nextc-free',
+  label: 'NextC Free',
+  tagline: 'Hosted AI models included with NextC. No account or API key required.',
+  protocol: 'openai',
+  tools: true,
+  streaming: true,
+  images: false,
+  needsKey: false,
+  auth: ['none'],
+  defaultBaseUrl: 'https://nextc-free-api.bunjeejumper2.workers.dev/v1',
+  editableBaseUrl: false,
+  suggestedModel: '@cf/openai/gpt-oss-120b',
+  quirks: {},
+    presets: [
+      {
+        id: "@cf/zai-org/glm-4.7-flash",
+        name: "GLM 4.7 Flash",
+        note: "Included with NextC Free. Subject to fair-use limits."
+      },
+      {
+        id: "@cf/google/gemma-4-26b-a4b-it",
+        name: "Gemma 4 26B",
+        note: "Included with NextC Free. Subject to fair-use limits."
+      },
+      {
+        id: "@cf/meta/llama-4-scout-17b-16e-instruct",
+        name: "Llama 4 Scout",
+        note: "Included with NextC Free. Subject to fair-use limits."
+      },
+      {
+        id: "@cf/qwen/qwen3.8-27b",
+        name: "Qwen 3.8 27B",
+        note: "Included with NextC Free. Subject to fair-use limits."
+      },
+      {
+        id: "@cf/openai/gpt-oss-120b",
+        name: "GPT-OSS 120B",
+        note: "Included with NextC Free. Subject to fair-use limits."
+      }
+    ],
+  authHint: '',
+  notes: [
+    'No provider account or API key required.',
+    'Hosted inference is provided by NextC and subject to usage limits.',
+    'Supports function calling and reasoning.'
+  ]
+},
   'openai-compatible': {
     id: 'openai-compatible', label: 'Custom Endpoint', tagline: 'Any OpenAI-compatible server (LM Studio, vLLM, llama.cpp, a proxy…).', protocol: 'openai',
     tools: true, streaming: true, images: false, needsKey: false, auth: ['none', 'api-key'], defaultBaseUrl: 'http://localhost:8000/v1', editableBaseUrl: true, quirks: { lenientEnd: true }, presets: [], authHint: 'Check the API key for this endpoint.',

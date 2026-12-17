@@ -26,7 +26,12 @@ function defaults(): Stored {
     providers, selection: null, recentModels: [], onboardingDone: false, modelSettings: {}, customInstructions: '',
     permissions: { autoAcceptEdits: false, autoApproveReadOnlyCommands: true, passSecretEnv: false, commandTimeoutSec: 120, maxStepsPerRun: 40 },
     shortcuts: { ...DEFAULT_SHORTCUTS },
-    appearance: { accent: '#4d8dff', fontScale: 1, reduceMotion: false },
+    appearance: {
+      theme: 'forest',
+      accent: '#a3a3a3',
+      fontScale: 1,
+      reduceMotion: false
+    },
     flow: { approval: 'plan', maxFixAttempts: 2 },
     agents, mcpServers: []
   }

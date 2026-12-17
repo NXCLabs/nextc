@@ -1,7 +1,7 @@
 // Shared domain types. Imported by main, preload and renderer. No runtime dependencies.
 
-export type ProviderId = 'openrouter' | 'anthropic' | 'openai' | 'google' | 'groq' | 'mistral' | 'ollama' | 'openai-compatible'
-export const PROVIDER_IDS: ProviderId[] = ['openrouter', 'anthropic', 'openai', 'google', 'groq', 'mistral', 'ollama', 'openai-compatible']
+export type ProviderId = 'openrouter' | 'anthropic' | 'openai' | 'google' | 'groq' | 'mistral' | 'ollama' | 'openai-compatible' | 'nextc-free'
+export const PROVIDER_IDS: ProviderId[] = ['openrouter', 'anthropic', 'openai', 'google', 'groq', 'mistral', 'ollama', 'openai-compatible', 'nextc-free']
 
 export type AgentMode = 'ask' | 'agent' | 'plan' | 'flow'
 export type AgentRole = 'default' | 'architect' | 'developer' | 'debugger' | 'reviewer' | 'tester'
@@ -9,7 +9,21 @@ export const AGENT_ROLES: AgentRole[] = ['architect', 'developer', 'debugger', '
 
 export interface ModelSelection { provider: ProviderId; model: string }
 export interface ModelSettings { temperature?: number; maxOutputTokens?: number; contextWindow?: number }
-export interface ModelInfo { id: string; label?: string }
+export interface ModelInfo {
+  id: string
+  label?: string
+  access: 'free' | 'paid' | 'local' | 'unknown'
+  available: boolean
+  note?: string
+  contextWindow?: number
+  tools?: boolean
+  vision?: boolean
+  reasoning?: boolean
+  pricing?: {
+    inputPerM?: number
+    outputPerM?: number
+  }
+}
 
 export type AuthMethod = 'oauth' | 'api-key' | 'none'
 export type ErrorKind = 'auth' | 'rate-limit' | 'outage' | 'network' | 'timeout' | 'bad-request' | 'not-found' | 'interrupted' | 'unknown'
@@ -69,6 +83,7 @@ export interface ShortcutMap { [action: string]: string }
 export interface AgentConfig { enabled: boolean; model?: ModelSelection | null; extraInstructions: string }
 
 export interface McpServerConfig { id: string; name: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }
+export interface McpTestResult { tools: { name: string; description?: string }[] }
 
 export interface PublicSettings {
   providers: Record<ProviderId, ProviderPublic>
@@ -86,7 +101,12 @@ export interface PublicSettings {
     maxStepsPerRun: number
   }
   shortcuts: ShortcutMap
-  appearance: { accent: string; fontScale: number; reduceMotion: boolean }
+  appearance: {
+    theme: 'forest' | 'ember' | 'sepia' | 'graphite' | 'obsidian'
+    accent: string
+    fontScale: number
+    reduceMotion: boolean
+  }
   flow: { approval: 'plan' | 'each-task' | 'none'; maxFixAttempts: number }
   agents: Record<string, AgentConfig>
   mcpServers: McpServerConfig[]
@@ -189,6 +209,22 @@ export type AgentEvent =
 // ---------- Workspaces ----------
 export interface Workspace { id: string; name: string; path: string; trusted: boolean; lastOpened: number; exists?: boolean }
 export interface TreeEntry { name: string; path: string; dir: boolean; size?: number }
+export interface WorkspaceTypeScriptConfig {
+  configFile: string | null
+  baseUrl: string
+  pathsBaseUrl: string
+  paths: Record<string, string[]>
+  compilerOptions: Record<string, unknown>
+  projects: {
+    configFile: string
+    directory: string
+    baseUrl: string
+    pathsBaseUrl: string
+    paths: Record<string, string[]>
+    compilerOptions: Record<string, unknown>
+  }[]
+  error: string
+}
 export interface SavedTask { id: string; title: string; prompt: string; mode: AgentMode; createdAt: number }
 
 // ---------- Checkpoints / ChangeLens ----------

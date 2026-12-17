@@ -9,9 +9,9 @@ import { ROLE_LABEL, ROLE_SUMMARY, ROLE_TOOLS } from '../lib/roles'
 import { ago, base } from '../lib/format'
 
 function RoleCard({ role }: { role: AgentRole }) {
-  const { settings, updateSettings, models, loadModels, caps } = useStore()
+  const { settings, updateSettings, models, loadModels, caps, auth } = useStore()
   const cfg = settings!.agents[role]; const [instr, setInstr] = useState(cfg.extraInstructions)
-  const enabledProviders = (Object.keys(settings!.providers) as ProviderId[]).filter(p => settings!.providers[p].enabled && (!caps![p].needsKey || settings!.providers[p].hasKey))
+  const enabledProviders = (Object.keys(settings!.providers) as ProviderId[]).filter(p => !caps![p].needsKey || !!auth?.[p]?.connected)
   useEffect(() => { enabledProviders.forEach(p => void loadModels(p)) }, [enabledProviders.join(',')])
   const patch = (p: Partial<typeof cfg>) => void updateSettings({ agents: { ...settings!.agents, [role]: { ...cfg, ...p } } })
   const val = cfg.model ? `${cfg.model.provider}::${cfg.model.model}` : ''
@@ -50,7 +50,7 @@ export function AgentsView() {
             <div className="assign-roles">{AGENT_ROLES.map(r => <button key={r} className={`role-chip ${role === r ? 'on' : ''}`} disabled={!settings.agents[r].enabled} onClick={() => setRole(r)}>{ROLE_LABEL[r]}</button>)}</div>
             <div className="muted small">{ROLE_SUMMARY[role]}</div>
             <textarea rows={3} placeholder={`Assign a task to the ${ROLE_LABEL[role]}…`} value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && prompt.trim()) void run() }} />
-            <div className="row-gap"><Btn variant="primary" icon={<Bot size={14} />} disabled={!prompt.trim() || busy} onClick={run}>Run {ROLE_LABEL[role]}</Btn><span className="muted small">Runs independently in its own thread. Several agents can work at once.</span></div>
+            <div className="row-gap"><Btn variant="primary" icon={<Bot size={14} />} disabled={!prompt.trim() || busy} onClick={run}>Run {ROLE_LABEL[role]}</Btn><span className="muted small">Runs independently in its own session. Several agents can work at once.</span></div>
           </div>
           <div className="list-title">Running now</div>
           {mine.length === 0 ? <div className="side-empty">No agents are running.</div> : mine.map(a => <div key={a.sessionId} className="agent-run"><Spinner size={13} /><div className="grow-text"><b>{ROLE_LABEL[a.role]}</b> <span className="muted">{a.title}</span><div className="muted small">{a.currentTool ? `using ${a.currentTool} · ` : ''}started {ago(a.startedAt)}</div></div><Btn size="sm" variant="ghost" icon={<ExternalLink size={13} />} onClick={() => void openSession(a.sessionId)}>Open</Btn><Btn size="sm" variant="danger" icon={<Square size={11} fill="currentColor" />} onClick={() => void api.cancel(a.sessionId)}>Stop</Btn></div>)}

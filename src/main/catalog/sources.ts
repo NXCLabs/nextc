@@ -1,6 +1,6 @@
 // Model discovery, one function per provider. Only metadata the provider itself returns is recorded: nothing is guessed.
 import type { CatalogModel, ProviderId } from '../../shared/types'
-import { hostRoot } from '../providers/definitions'
+import { getDef, hostRoot } from '../providers/definitions'
 import { request } from '../providers/http'
 
 export interface SourceCtx { baseUrl: string; apiKey: string; signal: AbortSignal }
@@ -14,6 +14,9 @@ async function getJson(url: string, headers: Record<string, string>, signal: Abo
 const num = (v: unknown): number | undefined => { const n = typeof v === 'string' ? Number(v) : (v as number); return typeof n === 'number' && Number.isFinite(n) ? n : undefined }
 const mk = (provider: ProviderId, modelId: string, extra: Partial<CatalogModel> = {}): CatalogModel => ({ id: `${provider}:${modelId}`, provider, modelId, name: modelId, access: 'unknown', available: true, source: 'api', ...extra })
 const NON_CHAT = /(embed|whisper|tts|dall-e|moderation|davinci|babbage|transcribe|realtime|audio|guard|orpheus|rerank|ocr)/i
+const NEXTC_FREE_MODEL_NAMES = new Map(
+  getDef('nextc-free').presets.map(model => [model.id, model.name])
+)
 
 /** Zero-priced models are "free"; negative or missing pricing (routers, dynamic pricing) is unknown, never assumed free. */
 export function openRouterModel(m: any): CatalogModel | null {
@@ -87,6 +90,28 @@ export const SOURCES: Partial<Record<ProviderId, Source>> = {
       return mk('ollama', m.name, { access: 'local', contextWindow: ctxKey ? num(info[ctxKey]) : undefined, tools: caps ? caps.includes('tools') : undefined, vision: caps ? caps.includes('vision') : undefined, note: m.details?.parameter_size ? `${m.details.parameter_size}` : undefined })
     })
   } },
+  'nextc-free': {
+    requiresAuth: false,
+    async fetch({ baseUrl, signal }) {
+      const j = await getJson(
+        `${baseUrl}/models`,
+        {},
+        signal,
+        'NextC Free'
+      )
+
+      return (j.data || [])
+        .filter((m: any) => typeof m.id === 'string')
+        .map((m: any) => mk('nextc-free', m.id, {
+          name: NEXTC_FREE_MODEL_NAMES.get(m.id) || m.id,
+          access: 'free',
+          contextWindow: 131072,
+          tools: true,
+          reasoning: true,
+          note: 'Included with NextC Free; fair-use limits apply.'
+        }))
+    }
+  },
   'openai-compatible': { requiresAuth: false, async fetch({ baseUrl, apiKey, signal }) {
     const j = await getJson(`${baseUrl}/models`, authHeaders(apiKey), signal, 'The custom endpoint')
     const local = isLocalHost(baseUrl)

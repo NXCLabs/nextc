@@ -23,7 +23,17 @@ const ok = (n: string) => { pass++; console.log('  ✓', n) }
 async function main() {
   const mock = await startMock()
   configureAuth({ onChange: invalidateProvider }) // as in the app: changing credentials drops that provider's cached list
-  const base: Record<ProviderId, string> = { openrouter: '/or/api/v1', anthropic: '/anthropic', openai: '/openai/v1', google: '/gemini/v1beta/openai', groq: '/groq/openai/v1', mistral: '/mistral/v1', ollama: '/ollama', 'openai-compatible': '/custom/v1' }
+ const base: Record<ProviderId, string> = {
+  openrouter: '/or/api/v1',
+  anthropic: '/anthropic',
+  openai: '/openai/v1',
+  google: '/gemini/v1beta/openai',
+  groq: '/groq/openai/v1',
+  mistral: '/mistral/v1',
+  ollama: '/ollama',
+  'openai-compatible': '/custom/v1',
+  'nextc-free': '/nextc-free/v1'
+  }
   updateSettings({ providers: Object.fromEntries(PROVIDER_ORDER.map(id => [id, { baseUrl: mock.url + base[id] }])) as any })
   const by = (models: CatalogModel[], id: ProviderId, modelId: string) => models.find(m => m.provider === id && m.modelId === modelId)!
   const count = (p: string) => mock.requests.filter(r => r.url.split('?')[0] === p).length
@@ -48,6 +58,16 @@ async function main() {
   for (const id of ['groq', 'mistral', 'google', 'anthropic'] as ProviderId[]) { const s = cat.providers.find(p => p.provider === id)!; assert.equal(s.needsAuth, true); assert.equal(s.ok, false) }
   assert.equal(cat.providers.find(p => p.provider === 'openai')!.needsAuth, true); ok('providers whose lists need a key say so')
   const gp = by(cat.models, 'groq', 'llama-3.3-70b-versatile'); assert.equal(gp.source, 'preset'); assert.equal(gp.access, 'unknown'); assert.equal(gp.tools, undefined); assert.match(gp.note!, /confirm/); ok('the suggested model appears as a clearly-labelled preset, with no claimed capabilities or free status')
+  const nextcFree = cat.models.filter(m => m.provider === 'nextc-free')
+  assert.deepEqual(nextcFree.map(m => [m.modelId, m.name]), [
+    ['@cf/zai-org/glm-4.7-flash', 'GLM 4.7 Flash'],
+    ['@cf/google/gemma-4-26b-a4b-it', 'Gemma 4 26B'],
+    ['@cf/meta/llama-4-scout-17b-16e-instruct', 'Llama 4 Scout'],
+    ['@cf/qwen/qwen3.8-27b', 'Qwen 3.8 27B'],
+    ['@cf/openai/gpt-oss-120b', 'GPT-OSS 120B']
+  ])
+  assert.ok(nextcFree.every(m => m.source === 'api' && m.access === 'free'))
+  ok('NextC Free models discovered from the API keep their friendly preset labels')
   const oll = cat.models.filter(m => m.provider === 'ollama')
   assert.ok(oll.every(m => m.access === 'local')); assert.equal(by(cat.models, 'ollama', 'qwen2.5-coder:7b').tools, true); assert.equal(by(cat.models, 'ollama', 'qwen2.5-coder:7b').contextWindow, 32768); assert.equal(by(cat.models, 'ollama', 'llava:7b').vision, true); assert.equal(by(cat.models, 'ollama', 'llava:7b').tools, false); assert.equal(by(cat.models, 'ollama', 'old-model:latest').tools, undefined); ok('local Ollama models are listed with verified tool/vision support and context length')
   assert.equal(by(cat.models, 'openai-compatible', 'my-local-model').access, 'local'); ok('models on a local custom endpoint are labelled local')
@@ -77,7 +97,7 @@ async function main() {
   console.log('Search, filters and formatting')
   const all = cat.models
   assert.equal(searchModels(all, 'llama free').some(m => m.modelId === 'meta-llama/llama-3.3-70b-instruct:free'), true); assert.equal(searchModels(all, 'CODESTRAL').length >= 1, true); assert.equal(searchModels(all, 'zzzz-nothing').length, 0); assert.equal(searchModels(all, '').length, all.length); ok('search matches name, id and provider (case-insensitive, every term)')
-  assert.ok(filterModels(all, { access: 'free' }).every(m => m.access === 'free') && filterModels(all, { access: 'free' }).length === 2); assert.ok(filterModels(all, { access: 'local' }).every(m => m.access === 'local')); assert.ok(filterModels(all, { onlyAvailable: true }).every(m => m.available)); assert.ok(filterModels(all, { providers: ['groq'] }).every(m => m.provider === 'groq')); ok('filters by free, paid, local, availability and provider')
+  assert.ok(filterModels(all, { access: 'free' }).every(m => m.access === 'free') && filterModels(all, { access: 'free' }).length === 7); assert.ok(filterModels(all, { access: 'local' }).every(m => m.access === 'local')); assert.ok(filterModels(all, { onlyAvailable: true }).every(m => m.available)); assert.ok(filterModels(all, { providers: ['groq'] }).every(m => m.provider === 'groq')); ok('filters by free, paid, local, availability and provider')
   assert.deepEqual(groupByProvider(all, PROVIDER_ORDER).map(g => g.provider), PROVIDER_ORDER.filter(p => all.some(m => m.provider === p))); assert.equal(modelKey('groq', 'x'), 'groq:x'); ok('models group by provider in a stable order')
   assert.equal(formatContext(131072), '131k'); assert.equal(formatContext(1_000_000), '1M'); assert.equal(formatContext(200000), '200k'); assert.equal(formatContext(undefined), undefined); assert.equal(formatPrice({ inputPerM: 3, outputPerM: 15 }), '$3 / $15 per 1M'); assert.equal(formatPrice({ inputPerM: 0, outputPerM: 0 }), '$0 / $0 per 1M'); assert.equal(formatPrice({ inputPerM: 0.15, outputPerM: 0.6 }), '$0.15 / $0.60 per 1M'); assert.equal(formatPrice(undefined), undefined); ok('prices and context windows are formatted for display')
 

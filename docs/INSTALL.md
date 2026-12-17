@@ -2,10 +2,10 @@
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows 10/11, Intel/AMD | `NextC-Setup-0.2.0-x64.exe` | Per-user install, no administrator rights. |
-| Windows 11 on ARM | `NextC-Setup-0.2.0-arm64.exe` | |
-| macOS, Apple Silicon (M1+) | `NextC-0.2.0-arm64.dmg` | |
-| macOS, Intel | `NextC-0.2.0-x64.dmg` | |
+| Windows 10/11, Intel/AMD | `NextC-Setup-1.0.0-x64.exe` | Per-user install, no administrator rights. |
+| Windows 11 on ARM | `NextC-Setup-1.0.0-arm64.exe` | |
+| macOS, Apple Silicon (M1+) | `NextC-1.0.0-arm64.dmg` | |
+| macOS, Intel | `NextC-1.0.0-x64.dmg` | |
 
 ## Windows
 1. Run the installer. Windows SmartScreen may say "Windows protected your PC" because the installer is not code-signed: choose **More info → Run anyway**.

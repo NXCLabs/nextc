@@ -104,7 +104,7 @@ async function main() {
   await click('Security & about', '.tab'); await sleep(400); await shot('16-settings-security')
 
   // ---- Final hero shot: workspace session with the right panel
-  await nav('Explorer'); await ev(`(() => { const s = [...document.querySelectorAll('.thread-title')].find(e => e.innerText.includes('Add a priority')); if (s) s.click(); return true })()`); await sleep(900)
+  await nav('Explorer'); await ev(`(() => { const s = [...document.querySelectorAll('.session-title')].find(e => e.innerText.includes('Add a priority')); if (s) s.click(); return true })()`); await sleep(900)
   await ev(`(() => { document.querySelector('.messages').scrollTop = 0; return true })()`); await sleep(300)
   await shot('17-session-overview')
   await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '\`', ctrlKey: true }))`); await sleep(500)

@@ -1,9 +1,27 @@
 import { create } from 'zustand'
 import { api } from './api'
-import type { AgentActivity, AgentEvent, AgentMode, AppInfo, ApprovalRequest, ChatMessage, FileChange, Flow, GitStatus, ModelInfo, ModelSelection, ProcessInfo, ProviderCaps, ProviderId, PublicSettings, Session, SessionMeta, Workspace, Attachment } from '@shared/types'
+import type { AuthStatus, AgentActivity, AgentEvent, AgentMode, AppInfo, ApprovalRequest, ChatMessage, FileChange, Flow, GitStatus, ModelInfo, ModelSelection, ProcessInfo, ProviderCaps, ProviderId, PublicSettings, Session, SessionMeta, Workspace, Attachment } from '@shared/types'
 
-export type View = 'welcome' | 'workspace' | 'explorer' | 'changes' | 'flow' | 'agents' | 'map' | 'health' | 'replay' | 'memory' | 'settings'
-export type RightTab = 'changes' | 'structure' | 'tasks' | 'activity' | 'git'
+export type View =
+  | 'welcome'
+  | 'workspace'
+  | 'explorer'
+  | 'changes'
+  | 'flow'
+  | 'agents'
+  | 'map'
+  | 'health'
+  | 'replay'
+  | 'memory'
+  | 'settings'
+export type RightTab =
+  | 'changes'
+  | 'structure'
+  | 'tasks'
+  | 'activity'
+  | 'git'
+  | 'browser'
+  | 'code'
 export interface ToolStateEntry { state: 'streaming' | 'running' | 'awaiting' | 'done' | 'error' | 'denied'; name?: string; messageId?: string }
 export interface Toast { id: number; text: string; kind: 'info' | 'error' | 'ok' }
 
@@ -12,6 +30,7 @@ interface State {
   info: AppInfo | null
   settings: PublicSettings | null
   caps: Record<ProviderId, ProviderCaps> | null
+  auth: Record<ProviderId, AuthStatus> | null
   workspaces: Workspace[]
   wsId: string | null
   view: View
@@ -28,6 +47,8 @@ interface State {
   rightOpen: boolean
   sidebarOpen: boolean
   rightTab: RightTab
+  workbenchChatOpen: boolean
+  workbenchExplorerOpen: boolean
   terminalOpen: boolean
   flows: Flow[]
   processes: ProcessInfo[]
@@ -64,6 +85,8 @@ interface State {
   openFile(path: string, line?: number): void
   insertIntoComposer(text: string): void
   setRight(open: boolean, tab?: RightTab): void
+  setWorkbenchChatOpen(open: boolean): void
+  setWorkbenchExplorerOpen(open: boolean): void
   toggleTerminal(): void
   toggleSidebar(): void
 }
@@ -71,11 +94,18 @@ interface State {
 let toastN = 1
 let subscribed = false
 const LS = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* ignore */ } } }
+const RIGHT_TABS: RightTab[] = ['changes', 'structure', 'tasks', 'activity', 'git', 'browser', 'code']
+const isRightTab = (value: string | null): value is RightTab =>
+  RIGHT_TABS.some(tab => tab === value)
+const savedRightTab = LS.get('nextc.rightTab')
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, info: null, settings: null, caps: null, workspaces: [], wsId: null, view: 'welcome', sessions: [], sessionId: null, loaded: {},
+  ready: false, info: null, settings: null, caps: null, auth: null, workspaces: [], wsId: null, view: 'welcome', sessions: [], sessionId: null, loaded: {},
   toolState: {}, toolOutput: {}, running: {}, approvals: [], mode: (LS.get('nextc.mode') as AgentMode) || 'agent', model: null, models: {},
-  rightOpen: LS.get('nextc.right') === '1', sidebarOpen: LS.get('nextc.sidebar') !== '0', rightTab: 'changes', terminalOpen: false, flows: [], processes: [], activity: [], git: null, changes: [], filesTick: 0,
+ rightOpen: LS.get('nextc.right') !== '0', sidebarOpen: LS.get('nextc.sidebar') !== '0', rightTab: isRightTab(savedRightTab) ? savedRightTab : 'code',
+  workbenchChatOpen: LS.get('nextc.workbench.chatOpen') !== '0',
+  workbenchExplorerOpen: LS.get('nextc.workbench.explorerOpen') !== '0',
+  terminalOpen: false, flows: [], processes: [], activity: [], git: null, changes: [], filesTick: 0,
   explorerTarget: null, composerInsert: null, toasts: [],
 
   toast(text, kind = 'info') { const id = toastN++; set(s => ({ toasts: [...s.toasts, { id, text, kind }] })); setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), kind === 'error' ? 7000 : 3500) },
@@ -83,8 +113,13 @@ export const useStore = create<State>((set, get) => ({
 
   async init() {
     if (get().ready) return
-    const [info, settings, caps] = await Promise.all([api.getInfo(), api.getSettings(), api.providerCaps()])
-    set({ info, settings, caps, model: settings.selection })
+    const [info, settings, caps, auth] = await Promise.all([
+  api.getInfo(),
+  api.getSettings(),
+  api.providerMeta(),
+  api.authStatus()
+])
+    set({ info, settings, caps, auth, model: settings.selection })
     if (!subscribed) {
       subscribed = true
       api.on('agent:event', e => get().handleEvent(e))
@@ -99,7 +134,13 @@ export const useStore = create<State>((set, get) => ({
     if (ws) await get().selectWorkspace(ws.id)
   },
 
-  async refreshSettings() { set({ settings: await api.getSettings() }) },
+  async refreshSettings() {
+  const [settings, auth] = await Promise.all([
+    api.getSettings(),
+    api.authStatus()
+  ])
+  set({ settings, auth })
+},
   async updateSettings(patch) { const s = await api.updateSettings(patch); set({ settings: s }) },
   async refreshWorkspaces() { set({ workspaces: await api.listWorkspaces() }) },
 
@@ -123,10 +164,30 @@ export const useStore = create<State>((set, get) => ({
 
   async refreshSessions() { const id = get().wsId; if (id) set({ sessions: await api.listSessions(id) }) },
   async newSession() {
-    const id = get().wsId; if (!id) return
-    const s = await api.createSession(id, get().mode)
-    set(st => ({ loaded: { ...st.loaded, [s.id]: s }, sessionId: s.id, view: 'workspace' }))
-    LS.set('nextc.session.' + id, s.id); await get().refreshSessions()
+    const id = get().wsId
+    if (!id) {
+      get().toast('Open a project before creating a session.', 'error')
+      return
+    }
+
+    try {
+      const session = await api.createSession(id, get().mode)
+
+      set(state => ({
+        loaded: { ...state.loaded, [session.id]: session },
+        sessionId: session.id,
+        view: 'workspace'
+      }))
+
+      LS.set('nextc.session.' + id, session.id)
+
+      await get().refreshSessions()
+    } catch (error) {
+      get().toast(
+        error instanceof Error ? error.message : 'Could not create a session.',
+        'error'
+      )
+    }
   },
   async openSession(sid) {
     const id = get().wsId; if (!id) return
@@ -146,9 +207,46 @@ export const useStore = create<State>((set, get) => ({
   setMode(m) { LS.set('nextc.mode', m); set({ mode: m }) },
   setModel(m) { set({ model: m }); void get().updateSettings({ selection: m }) },
   async loadModels(p, force) {
-    const cur = get().models[p]; if (cur && !force && Date.now() - cur.at < 60000) return
-    const r = await api.listModels(p); set(s => ({ models: { ...s.models, [p]: { models: r.models, error: r.error, at: Date.now() } } }))
-  },
+  const cur = get().models[p]
+  if (cur && !force && Date.now() - cur.at < 60000) return
+
+  try {
+    const catalog = await api.listCatalog([p])
+
+    const providerModels: ModelInfo[] = catalog.models
+      .filter(m => m.provider === p)
+      .map(m => ({
+        id: m.modelId,
+        label: m.name,
+        access: m.access,
+        available: m.available,
+        note: m.note,
+        contextWindow: m.contextWindow,
+        tools: m.tools,
+        vision: m.vision,
+        reasoning: m.reasoning,
+        pricing: m.pricing
+      }))
+
+    set(s => ({
+      models: {
+        ...s.models,
+        [p]: { models: providerModels, at: Date.now() }
+      }
+    }))
+  } catch (error) {
+    set(s => ({
+      models: {
+        ...s.models,
+        [p]: {
+          models: s.models[p]?.models || [],
+          error: error instanceof Error ? error.message : 'Failed to load models',
+          at: Date.now()
+        }
+      }
+    }))
+  }
+},
 
   async send(text, extras) {
     const { sessionId, mode, model } = get(); if (!sessionId || !text.trim()) return
@@ -199,9 +297,30 @@ export const useStore = create<State>((set, get) => ({
 
   async refreshGit() { const id = get().wsId; if (!id) return; try { set({ git: await api.gitStatus(id) }) } catch { /* ignore */ } },
   async refreshChanges() { const id = get().wsId; if (!id) return; try { set({ changes: await api.getChanges(id) }) } catch { /* ignore */ } },
-  openFile(path, line) { set({ explorerTarget: { path, line }, view: 'explorer' }) },
-  insertIntoComposer(text) { set(s => ({ composerInsert: { text, n: (s.composerInsert?.n || 0) + 1 }, view: 'workspace' })) },
-  setRight(open, tab) { LS.set('nextc.right', open ? '1' : '0'); set(s => ({ rightOpen: open, rightTab: tab ?? s.rightTab })) },
+ openFile(path, line) {
+   LS.set('nextc.rightTab', 'code')
+    set({
+      explorerTarget: { path, line },
+     view: 'workspace',
+      rightOpen: true,
+      rightTab: 'code'
+    })
+    LS.set('nextc.right', '1')
+  },
+ insertIntoComposer(text) { set(s => ({ composerInsert: { text, n: (s.composerInsert?.n || 0) + 1 }, view: 'workspace' })) },
+  setRight(open, tab) {
+    LS.set('nextc.right', open ? '1' : '0')
+    if (tab) LS.set('nextc.rightTab', tab)
+    set(s => ({ rightOpen: open, rightTab: tab ?? s.rightTab }))
+  },
+ setWorkbenchChatOpen(open) {
+   LS.set('nextc.workbench.chatOpen', open ? '1' : '0')
+   set({ workbenchChatOpen: open })
+ },
+ setWorkbenchExplorerOpen(open) {
+   LS.set('nextc.workbench.explorerOpen', open ? '1' : '0')
+   set({ workbenchExplorerOpen: open })
+ },
   toggleTerminal() { set(s => ({ terminalOpen: !s.terminalOpen })) },
   toggleSidebar() { set(s => { LS.set('nextc.sidebar', s.sidebarOpen ? '0' : '1'); return { sidebarOpen: !s.sidebarOpen } }) }
 }))

@@ -23,12 +23,22 @@ export interface NextCApi {
   // files
   listDir(workspaceId: string, rel: string): Promise<T.TreeEntry[]>
   readFileForView(workspaceId: string, rel: string): Promise<{ text: string; binary: boolean; protected: boolean; size: number; truncated: boolean }>
+  getWorkspaceEditorFiles(workspaceId: string): Promise<{
+    files: { path: string; text: string }[]
+    limited: boolean
+    declarations: { path: string; text: string }[]
+    packageJsons: { path: string; text: string }[]
+    declarationsLimited: boolean
+    config: T.WorkspaceTypeScriptConfig
+  }>
+  writeFileForView(workspaceId: string, rel: string, text: string): Promise<void>
   searchFiles(workspaceId: string, query: string): Promise<string[]>
   grepFiles(workspaceId: string, query: string): Promise<{ path: string; line: number; text: string }[]>
   revealInOs(workspaceId: string, rel: string): Promise<void>
   // settings
   getSettings(): Promise<T.PublicSettings>
   updateSettings(patch: Partial<T.PublicSettings>): Promise<T.PublicSettings>
+  testMcpServer(config: T.McpServerConfig): Promise<T.McpTestResult>
   providerMeta(): Promise<Record<T.ProviderId, T.ProviderMeta>>
   // authentication (credentials never leave the main process; only status is exposed)
   authStatus(): Promise<Record<T.ProviderId, T.AuthStatus>>
@@ -95,7 +105,7 @@ export interface NextCApi {
   listProcesses(workspaceId: string): Promise<T.ProcessInfo[]>
   processOutput(id: string): Promise<string>
   stopProcess(id: string): Promise<void>
-  runUserCommand(workspaceId: string, command: string): Promise<T.ProcessInfo>
+  runUserCommand(workspaceId: string, command: string, sessionId?: string): Promise<T.ProcessInfo>
   // saved tasks
   listSavedTasks(workspaceId: string): Promise<T.SavedTask[]>
   saveTask(workspaceId: string, task: Omit<T.SavedTask, 'id' | 'createdAt'>): Promise<T.SavedTask>

@@ -8,7 +8,7 @@ export function Btn({ variant = 'default', size = 'md', icon, children, classNam
 export function IconBtn({ children, active, className = '', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
   return <button className={`icon-btn ${active ? 'active' : ''} ${className}`} {...rest}>{children}</button>
 }
-export const Spinner = ({ size = 14 }: { size?: number }) => <Loader2 size={size} className="spin" />
+export const Spinner = ({ size = 14 }: { size?: number }) => <Loader2 size={size} className="spin" strokeWidth={1.5} />
 export function Empty({ icon, title, children, action }: { icon?: React.ReactNode; title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return <div className="empty">{icon && <div className="empty-icon">{icon}</div>}<div className="empty-title">{title}</div>{children && <div className="empty-text">{children}</div>}{action && <div className="empty-action">{action}</div>}</div>
 }
@@ -26,7 +26,15 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 export function ViewHeader({ title, sub, children }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return <div className="view-header"><div><h1>{title}</h1>{sub && <div className="view-sub">{sub}</div>}</div><div className="view-actions">{children}</div></div>
 }
-/** The NextC logo: the supplied nextc-logo.svg, used everywhere. */
+/** The NextC logo tinted with the active theme accent. */
 export function LogoMark({ size = 22, className = '' }: { size?: number; className?: string }) {
-  return <img className={`logo ${className}`} src="./logo.svg" width={size} height={size} alt="NextC" draggable={false} />
+  const mask = 'url("./logo.svg")'
+  return (
+    <span
+      className={`logo ${className}`}
+      role="img"
+      aria-label="NextC"
+      style={{ width: size, height: size, maskImage: mask, WebkitMaskImage: mask }}
+    />
+  )
 }

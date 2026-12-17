@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { shell } from 'electron'
 import type { NextCApi } from '../shared/ipc'
-import type { ProviderId, TreeEntry } from '../shared/types'
+import type { ProviderId, PublicSettings, TreeEntry } from '../shared/types'
 import * as settings from './store/settings'
 import * as workspaces from './store/workspaces'
 import * as sessions from './store/sessions'
@@ -13,6 +13,8 @@ import { resolveInWorkspace, toRel, protectionOf, envNamesOf } from './security/
 import { redact } from './security/redact'
 import { pendingApprovals, resolveApproval } from './security/approvals'
 import { isBinaryBuffer, loadIgnore, walkFiles } from './project/files'
+import { getWorkspaceEditorFiles } from './project/editorFiles'
+import { readWorkspaceTypeScriptConfig } from './project/tsconfig'
 import * as gitm from './project/git'
 import * as mem from './project/memory'
 import { contextMap, cachedMap, importersOf } from './project/graph'
@@ -31,11 +33,17 @@ import { testProvider } from './catalog/test'
 import { providerMeta } from './providers/definitions'
 import { classifyCommand } from './security/commands'
 import { requestApproval } from './security/approvals'
+import { testMcpServer } from './mcp'
 
 const ws = (id: string) => workspaces.getWorkspace(id)
 const keys = () => settings.allApiKeys()
 
-export function buildApi(deps: { openDialog: () => Promise<string | null>; chooseParent: () => Promise<string | null>; appInfo: () => any }): NextCApi {
+export function buildApi(deps: {
+  openDialog: () => Promise<string | null>
+  chooseParent: () => Promise<string | null>
+  appInfo: () => any
+  setWindowTheme: (theme: PublicSettings['appearance']['theme']) => void
+}): NextCApi {
   return {
     getInfo: async () => deps.appInfo(),
     listWorkspaces: async () => workspaces.listWorkspaces(),
@@ -68,6 +76,45 @@ export function buildApi(deps: { openDialog: () => Promise<string | null>; choos
       if (isBinaryBuffer(buf)) return { text: '', binary: true, protected: false, size: st.size, truncated: false }
       return { text: redact(buf.toString('utf8'), keys()), binary: false, protected: false, size: st.size, truncated: st.size > 600_000 }
     },
+    getWorkspaceEditorFiles: async id => {
+      const root = ws(id).path
+      return {
+        ...getWorkspaceEditorFiles(root, keys()),
+        config: readWorkspaceTypeScriptConfig(root)
+      }
+    },
+
+    writeFileForView: async (id, rel, text) => {
+      const w = ws(id)
+      const abs = resolveInWorkspace(w.path, rel)
+      const relative = toRel(w.path, abs)
+
+      if (protectionOf(relative) !== null) {
+        throw new Error('This file is protected and cannot be edited here.')
+      }
+
+      if (typeof text !== 'string') {
+        throw new Error('Invalid file contents.')
+      }
+
+      const stat = fs.lstatSync(abs)
+
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new Error('Only existing regular files can be edited.')
+      }
+
+      const buffer = Buffer.from(text, 'utf8')
+
+      if (buffer.length > 600_000) {
+        throw new Error('Files larger than 600 KB cannot be saved in this editor.')
+      }
+
+      if (isBinaryBuffer(buffer)) {
+        throw new Error('Binary files cannot be edited here.')
+      }
+
+      fs.writeFileSync(abs, buffer)
+    },
     searchFiles: async (id, q) => {
       const w = ws(id), s = q.toLowerCase().trim(); const files = walkFiles(w.path, { limit: 20000 })
       if (!s) return files.slice(0, 60)
@@ -90,8 +137,17 @@ export function buildApi(deps: { openDialog: () => Promise<string | null>; choos
     },
     revealInOs: async (id, rel) => { const w = ws(id); const abs = resolveInWorkspace(w.path, rel || '.'); shell.showItemInFolder(abs) },
 
-    getSettings: async () => settings.getPublicSettings(),
-    updateSettings: async p => settings.updateSettings(p),
+    getSettings: async () => {
+      const current = settings.getPublicSettings()
+      deps.setWindowTheme(current.appearance.theme)
+      return current
+    },
+    updateSettings: async p => {
+      const next = settings.updateSettings(p)
+      deps.setWindowTheme(next.appearance.theme)
+      return next
+    },
+    testMcpServer: async config => testMcpServer(config),
     providerMeta: async () => providerMeta(),
     authStatus: async () => auth.authStatusAll(),
     connectProvider: async id => auth.connectProvider(id),
@@ -166,11 +222,13 @@ export function buildApi(deps: { openDialog: () => Promise<string | null>; choos
     listProcesses: async id => listProcesses(id),
     processOutput: async id => processOutput(id),
     stopProcess: async id => stopProcess(id),
-    runUserCommand: async (id, command) => {
-      const w = ws(id); const cls = classifyCommand(command)
+    runUserCommand: async (id, command, sessionId) => {
+      const w = ws(id)
+      if (sessionId && !sessions.getSession(id, sessionId)) throw new Error('Unknown session for this workspace.')
+      const cls = classifyCommand(command)
       if (cls.risk === 'blocked') throw new Error(`Blocked: ${cls.reason}`)
       if (cls.risk === 'dangerous') { const r = await requestApproval({ sessionId: 'terminal', role: 'default', kind: 'command', title: 'Run potentially dangerous command', detail: command, risk: 'dangerous', reason: cls.reason }); if (r.decision === 'deny') throw new Error('Cancelled') }
-      const { id: pid } = spawnCommand({ workspaceId: id, command, cwd: w.path, origin: 'user', passSecretEnv: settings.getPublicSettings().permissions.passSecretEnv, redactKeys: keys(), timeoutMs: undefined, background: true })
+      const { id: pid } = spawnCommand({ workspaceId: id, command, cwd: w.path, origin: 'user', sessionId, passSecretEnv: settings.getPublicSettings().permissions.passSecretEnv, redactKeys: keys(), timeoutMs: undefined, background: true })
       return listProcesses(id).find(p => p.id === pid)!
     },
 

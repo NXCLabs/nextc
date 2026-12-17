@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { builtinModules } from 'node:module'
 import { walkFiles, extOf } from './files'
+import { readWorkspaceTypeScriptConfig } from './tsconfig'
 import { profileProject } from './profile'
 import type { ContextMapData, MapEdge, MapNode } from '../../shared/types'
 
@@ -20,18 +21,10 @@ const RE_CALL = [/\bfetch\(\s*['"`]([^'"`]+)['"`]/g, /\baxios\.(?:get|post|put|p
 const RE_IPC_H = /\bipcMain\.(?:handle|on|handleOnce)\(\s*['"]([^'"]+)['"]/g
 const RE_IPC_C = /\bipcRenderer\.(?:invoke|send)\(\s*['"]([^'"]+)['"]/g
 
-function stripJsonComments(t: string) { return t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'])\/\/.*$/gm, '$1').replace(/,(\s*[}\]])/g, '$1') }
-
 interface TsPaths { baseUrl: string; paths: [string, string[]][] }
 function loadTsPaths(root: string): TsPaths {
-  for (const f of ['tsconfig.json', 'jsconfig.json', 'tsconfig.app.json']) {
-    try {
-      const j = JSON.parse(stripJsonComments(fs.readFileSync(path.join(root, f), 'utf8')))
-      const co = j.compilerOptions || {}
-      return { baseUrl: co.baseUrl ? path.posix.normalize(String(co.baseUrl)) : '', paths: Object.entries<string[]>(co.paths || {}) }
-    } catch { /* try next */ }
-  }
-  return { baseUrl: '', paths: [] }
+  const config = readWorkspaceTypeScriptConfig(root)
+  return { baseUrl: config.baseUrl || config.pathsBaseUrl, paths: Object.entries(config.paths) }
 }
 
 function layerOf(rel: string, ext: string, imports: string[]): MapNode['layer'] {

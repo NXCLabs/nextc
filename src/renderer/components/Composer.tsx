@@ -11,41 +11,160 @@ export const MODES: { id: AgentMode; label: string; icon: React.ReactNode; hint:
   { id: 'ask', label: 'Ask', icon: <MessageCircleQuestion size={13} />, hint: 'Answer questions about the project. Never changes files.' },
   { id: 'agent', label: 'Agent', icon: <Bot size={13} />, hint: 'Works on the project autonomously and asks before risky steps.' },
   { id: 'plan', label: 'Plan', icon: <ClipboardList size={13} />, hint: 'Investigates, then proposes a plan for you to approve.' },
-  { id: 'flow', label: 'Flow', icon: <Workflow size={13} />, hint: 'Breaks a goal into tasks and runs them, verifying each one.' }
+  { id: 'flow', label: 'Autopilot', icon: <Workflow size={13} />, hint: 'Plans a goal, completes it in steps, and verifies the result.' }
 ]
 
+
 function ModelPicker() {
-  const { settings, caps, model, models, setModel, loadModels, setView } = useStore()
-  const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [prov, setProv] = useState<ProviderId>('openai-compatible'); const [custom, setCustom] = useState('')
-  const enabled = useMemo(() => (settings && caps ? (Object.keys(settings.providers) as ProviderId[]).filter(p => settings.providers[p].enabled && (!caps[p].needsKey || settings.providers[p].hasKey)) : []), [settings, caps])
-  useEffect(() => { if (open) enabled.forEach(p => void loadModels(p)) }, [open, enabled.join(',')])
-  useEffect(() => { if (open && enabled.length && !enabled.includes(prov)) setProv(enabled[0]) }, [open])
+  const { mode, setMode, send, cancel, settings, caps, auth, loadModels, model, models, setModel, composerInsert, toast, setView, newSession, toggleTerminal } = useStore()
+  useEffect(() => {
+  for (const provider of Object.keys(caps ?? {}) as ProviderId[]) {
+    const isLocal = provider === 'ollama'
+    const isConnected = auth?.[provider]?.connected
+    const needsKey = caps?.[provider]?.needsKey
+
+    if (isLocal || !needsKey || isConnected) {
+      void loadModels(provider)
+    }
+  }
+}, [auth, caps, loadModels])
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!open) return; const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }; window.addEventListener('mousedown', h); return () => window.removeEventListener('mousedown', h) }, [open])
-  const label = model ? model.model : 'Select model'
+
+  const enabled = useMemo(
+    () => caps
+      ? (Object.keys(caps) as ProviderId[]).filter(
+          p => !caps[p].needsKey || !!auth?.[p]?.connected
+        )
+      : [],
+    [caps, auth]
+  )
+
+  useEffect(() => {
+    if (!open) return
+    enabled.forEach(p => void loadModels(p))
+  }, [open, enabled, loadModels])
+
+  useEffect(() => {
+    if (!open) return
+
+    const handleOutside = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+
+    window.addEventListener('mousedown', handleOutside)
+    return () => window.removeEventListener('mousedown', handleOutside)
+  }, [open])
+
+  const availableModels = enabled.flatMap(p =>
+    (models[p]?.models || [])
+      .filter(m =>
+        m.available &&
+        (m.access === 'free' || m.access === 'local')
+      )
+      .map(m => ({ provider: p, ...m }))
+  )
+
+  const selected = availableModels.find(
+    m => m.provider === model?.provider && m.id === model?.model
+  )
+
+  const label = selected?.label || selected?.id || 'Select free model'
+
   return (
     <div className="picker" ref={ref}>
-      <button className={`pill ${!model ? 'pill-warn' : ''}`} onClick={() => setOpen(!open)} title={model && caps ? `${caps[model.provider].label}` : 'Choose a model'}><Cpu size={13} /><span className="pill-text">{label}</span><ChevronDown size={12} /></button>
+      <button
+        className={`pill ${!selected ? 'pill-warn' : ''}`}
+        onClick={() => setOpen(!open)}
+        title={selected && caps ? caps[selected.provider].label : 'Choose an available free model'}
+      >
+        <Cpu size={13} />
+        <span className="pill-text">{label}</span>
+        <ChevronDown size={12} />
+      </button>
+
       {open && (
         <div className="popover model-pop up">
-          <div className="popover-search"><Search size={13} /><input autoFocus placeholder="Filter models" value={q} onChange={e => setQ(e.target.value)} /></div>
-          <div className="popover-list">
-            {enabled.length === 0 && <div className="popover-empty">No provider is ready yet.<button className="link" onClick={() => { setOpen(false); setView('settings') }}>Add a provider</button></div>}
-            {enabled.map(p => {
-              const entry = models[p]; const list = (entry?.models || []).filter(m => m.id.toLowerCase().includes(q.toLowerCase()))
-              return <div key={p}>
-                <div className="popover-group">{caps![p].label}</div>
-                {!entry && <div className="popover-empty">Loading…</div>}
-                {entry?.error && <div className="popover-empty err">{entry.error}</div>}
-                {list.map(m => <button key={m.id} className={`popover-item ${model?.provider === p && model.model === m.id ? 'sel' : ''}`} onClick={() => { setModel({ provider: p, model: m.id }); setOpen(false) }}>{m.label && m.label !== m.id ? <>{m.label}<span className="muted"> {m.id}</span></> : m.id}</button>)}
-                {entry && !entry.error && !list.length && <div className="popover-empty">No models match.</div>}
-              </div>
-            })}
+          <div className="popover-search">
+            <Search size={13} />
+            <input
+              autoFocus
+              placeholder="Search free models"
+              value={q}
+              onChange={e => setQ(e.target.value)}
+            />
           </div>
-          {enabled.length > 0 && <div className="popover-foot">
-            <select value={prov} onChange={e => setProv(e.target.value as ProviderId)}>{enabled.map(p => <option key={p} value={p}>{caps![p].label}</option>)}</select>
-            <input placeholder="Or type a model id" value={custom} onChange={e => setCustom(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && custom.trim()) { setModel({ provider: prov, model: custom.trim() }); setOpen(false); setCustom('') } }} />
-          </div>}
+
+          <div className="popover-list">
+            {enabled.map(p => {
+              const meta = caps![p]
+              const list = (models[p]?.models || []).filter(m =>
+                m.available &&
+                (m.access === 'free' || m.access === 'local') &&
+                `${m.label || ''} ${m.id}`.toLowerCase().includes(q.toLowerCase())
+              )
+
+              return (
+                <div key={p}>
+                  {list.length > 0 && (
+                    <>
+                      <div className="popover-group">{meta.label}</div>
+
+                      {list.map(m => (
+                        <button
+                          key={m.id}
+                          className={`popover-item ${
+                            model?.provider === p && model.model === m.id ? 'sel' : ''
+                          }`}
+                          onClick={() => {
+                            setModel({ provider: p, model: m.id })
+                            setOpen(false)
+                            setQ('')
+                          }}
+                        >
+                          <span>
+                            {m.label && m.label !== m.id
+                              ? <>{m.label}<span className="muted"> {m.id}</span></>
+                              : m.id}
+                          </span>
+                          <span className="muted small">
+                            {m.access === 'local' ? 'Local' : 'Free'}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+
+                  {models[p]?.error && (
+                    <div className="popover-empty err">{models[p]!.error}</div>
+                  )}
+                </div>
+              )
+            })}
+
+            {availableModels.length === 0 && (
+              <div className="popover-empty">
+                No free models are currently available.
+                <button
+                  className="link"
+                  onClick={() => {
+                    setOpen(false)
+                    setView('settings')
+                  }}
+                >
+                  Open Models settings
+                </button>
+              </div>
+            )}
+
+            {availableModels.length > 0 &&
+              !availableModels.some(m =>
+                `${m.label || ''} ${m.id}`.toLowerCase().includes(q.toLowerCase())
+              ) && (
+                <div className="popover-empty">No matching free models.</div>
+              )}
+          </div>
         </div>
       )}
     </div>
@@ -101,7 +220,7 @@ interface Cmd { id: string; label: string; hint: string; icon: React.ReactNode; 
 
 export function Composer() {
   const session = useSession(); const ws = useWorkspace()
-  const { mode, setMode, send, cancel, settings, caps, model, composerInsert, toast, setView, newSession, toggleTerminal } = useStore()
+  const { mode, setMode, send, cancel, settings, caps, model, models, composerInsert, toast, setView, newSession, toggleTerminal } = useStore()
   const running = useStore(s => (session ? !!s.running[session.id] : false))
   const [text, setText] = useState(''); const [mentions, setMentions] = useState<string[]>([]); const [atts, setAtts] = useState<Attachment[]>([])
   const [pop, setPop] = useState<{ q: string; start: number; items: string[]; idx: number } | null>(null); const [slash, setSlash] = useState<{ q: string; idx: number } | null>(null)
@@ -111,7 +230,7 @@ export function Composer() {
   const go = (v: View) => () => setView(v)
   const commands: Cmd[] = useMemo(() => [
     ...MODES.map(m => ({ id: m.id, label: `${m.label} mode`, hint: m.hint, icon: m.icon, run: () => setMode(m.id) })),
-    { id: 'new', label: 'New thread', hint: 'Start a fresh conversation', icon: <Plus size={13} />, run: () => void newSession() },
+    { id: 'new', label: 'New session', hint: 'Start a fresh conversation', icon: <Plus size={13} />, run: () => void newSession() },
     { id: 'changes', label: 'Review changes', hint: 'ChangeLens and git', icon: <FileText size={13} />, run: go('changes') },
     { id: 'explorer', label: 'Open explorer', hint: 'Browse and search files', icon: <FolderOpen size={13} />, run: go('explorer') },
     { id: 'map', label: 'Context map', hint: 'How the project fits together', icon: <FileText size={13} />, run: go('map') },
@@ -156,11 +275,40 @@ export function Composer() {
     setAtts(a => [...a, ...out])
   }
   const submit = () => {
-    const t = text.trim(); if ((!t && !atts.length) || running) return
-    const usedMentions = [...new Set([...mentions.filter(m => t.includes('@' + m)), ...[...t.matchAll(/(?:^|\s)@([^\s]+\.[\w]+)/g)].map(m => m[1])])]
-    void send(t || 'See the attached file.', { mentions: usedMentions, attachments: atts })
-    update(''); setMentions([]); setAtts([]); setPop(null); setSlash(null)
+  const t = text.trim()
+  if ((!t && !atts.length) || running) return
+
+  const selectedModel = model
+    ? models[model.provider]?.models.find(m => m.id === model.model)
+    : undefined
+
+  if (
+    !selectedModel ||
+    selectedModel.available !== true ||
+    (selectedModel.access !== 'free' && selectedModel.access !== 'local')
+  ) {
+    toast('Choose an available free or local model before sending.', 'error')
+    return
   }
+
+  const usedMentions = [
+    ...new Set([
+      ...mentions.filter(m => t.includes('@' + m)),
+      ...[...t.matchAll(/(?:^|\s)@([^\s]+\.[\w]+)/g)].map(m => m[1])
+    ])
+  ]
+
+  void send(t || 'See the attached file.', {
+    mentions: usedMentions,
+    attachments: atts
+  })
+
+  update('')
+  setMentions([])
+  setAtts([])
+  setPop(null)
+  setSlash(null)
+}
   const runCmd = (c: Cmd) => { c.run(); update(''); setSlash(null); setTimeout(() => ta.current?.focus(), 0) }
   const saveTask = async () => { if (!ws || !text.trim()) return; await api.saveTask(ws.id, { title: text.trim().split('\n')[0].slice(0, 60), prompt: text.trim(), mode }); toast('Saved to this project’s saved tasks', 'ok'); useStore.setState(s => ({ filesTick: s.filesTick + 1 })) }
   const sc = settings?.shortcuts

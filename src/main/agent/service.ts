@@ -61,7 +61,7 @@ export async function send(o: SendOptions): Promise<void> {
   session.mode = o.mode
   if (o.model) session.model = o.model
   const msg = buildUserMessage(session, o)
-  if (session.title === 'New thread') session.title = o.text.trim().split('\n')[0].slice(0, 60) || 'New thread'
+  if (session.title === 'New session') session.title = o.text.trim().split('\n')[0].slice(0, 60) || 'New session'
   session.messages.push(msg); emitAgent({ type: 'message', sessionId: session.id, message: msg }); emitAgent({ type: 'session', meta: sessionMeta(session) }); saveSessionSoon(session)
   const model = resolveModel(session, o.model, 'default')
   if (!model) return needModelError(session)

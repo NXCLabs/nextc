@@ -100,6 +100,13 @@ export function startMock(): Promise<MockServer> {
       if (path === '/gemini/v1beta/models') return req.headers['x-goog-api-key'] === 'AIzaTestKey000000000' ? json(res, 200, { models: [{ name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', inputTokenLimit: 1048576, thinking: true, supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }, { name: 'models/gemini-2.5-flash-image', supportedGenerationMethods: ['generateContent'] }] }) : json(res, 400, { error: { message: 'API key not valid' } })
       if (path === '/anthropic/v1/models') return req.headers['x-api-key'] === 'sk-ant-testkey000000' ? json(res, 200, { data: [{ id: 'claude-x', display_name: 'Claude X', max_input_tokens: 200000 }] }) : json(res, 401, { error: { message: 'invalid x-api-key' } })
       if (path === '/openai/v1/models') return json(res, 200, { data: [{ id: 'gpt-4o-mini' }, { id: 'text-embedding-3-small' }, { id: 'whisper-1' }] })
+      if (path === '/nextc-free/v1/models') return json(res, 200, { data: [
+        { id: '@cf/zai-org/glm-4.7-flash' },
+        { id: '@cf/google/gemma-4-26b-a4b-it' },
+        { id: '@cf/meta/llama-4-scout-17b-16e-instruct' },
+        { id: '@cf/qwen/qwen3.8-27b' },
+        { id: '@cf/openai/gpt-oss-120b' }
+      ] })
       if (path === '/ollama/api/version') return json(res, 200, { version: '0.12.3' })
       if (path === '/ollama/api/tags') return json(res, 200, { models: [{ name: 'qwen2.5-coder:7b', size: 4_700_000_000, details: { parameter_size: '7.6B' } }, { name: 'llava:7b', size: 4_500_000_000 }, { name: 'old-model:latest', size: 1 }] })
       if (path === '/ollama/api/show') return json(res, 200, body.model === 'qwen2.5-coder:7b' ? { capabilities: ['completion', 'tools'], model_info: { 'qwen2.context_length': 32768 } } : body.model === 'llava:7b' ? { capabilities: ['completion', 'vision'], model_info: { 'llama.context_length': 4096 } } : {})
